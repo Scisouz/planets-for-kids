@@ -2,6 +2,8 @@
 
 A small Three.js project to show my kids and to learn 3D on the web.
 
+https://scisouz.github.io/planets-for-kids/
+
 - Drag to spin, pinch or scroll to zoom, tap a planet to learn about it.
 - Sizes and distances are not to scale.
 
