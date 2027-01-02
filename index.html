@@ -10,14 +10,21 @@ body{margin:0;overflow:hidden;background:#020204;color:#f5f3ee;font-family:Nunit
 h1{font-family:"Baloo 2",Nunito,sans-serif;color:#ffd23f}
 nav button{font-weight:700}
 canvas{display:block;touch-action:none}
-aside{position:fixed;top:0;right:0;bottom:0;width:300px;box-sizing:border-box;padding:20px;overflow:auto;background:#0c0c10ee;border-left:1px solid #ffffff22}
-nav{display:flex;flex-wrap:wrap;gap:6px}
-button{font:inherit;color:inherit;background:#1c1c22;border:1px solid #ffffff22;border-radius:99px;padding:6px 12px;cursor:pointer}
-button[aria-pressed=true]{background:#ffd23f;color:#111}
-h1{font-size:2rem;margin:20px 0 4px}
-dt{color:#aaa7a0;margin-top:12px}dd{margin:2px 0;font-size:1.15rem}
-label{display:block;margin-top:20px}input{width:100%}
-small{display:block;color:#aaa7a0;margin-top:16px}
+aside{position:fixed;top:0;right:0;bottom:0;width:300px;box-sizing:border-box;padding:22px 18px;overflow:auto;background:linear-gradient(160deg,#15151df2,#08080cf2);border-left:1px solid #ffffff18;scrollbar-width:thin;scrollbar-color:#333 transparent}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+button{font:inherit;color:inherit;background:#ffffff0a;border:1px solid #ffffff18;border-radius:10px;padding:7px 4px;cursor:pointer;transition:background .2s,border-color .2s}
+button:hover{background:#ffffff1c;border-color:#ffffff40}
+button:focus-visible{outline:2px solid #ffd23f;outline-offset:2px}
+nav button{font-size:.85rem}
+button[aria-pressed=true]{background:#ffd23f;border-color:#ffd23f;color:#17130a}
+h1{font-size:2.3rem;line-height:1.1;margin:22px 0 10px}
+dl{margin:0;display:grid;gap:8px}
+dl div{padding:10px 14px;border-radius:14px;background:#ffffff09;border:1px solid #ffffff12}
+dt{color:#9d9aa8;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase}
+dd{margin:2px 0 0;font-size:1.1rem;font-weight:700}
+.unit{margin-left:8px;padding:0 7px;font-size:.75rem;border-radius:99px;vertical-align:middle}
+label{display:block;margin-top:20px;font-size:.85rem;color:#9d9aa8}input{width:100%;accent-color:#ffd23f}
+small{display:block;color:#77747f;margin-top:16px;font-size:.75rem;line-height:1.5}
 @media(max-width:700px){aside{top:auto;left:0;width:auto;height:42vh;border-left:0}}
 </style>
 <script type="importmap">
@@ -38,17 +45,19 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // a: distance (AU), e: ellipse, i: orbit tilt, node, peri, L: position in 2000, P: year (Earth years)
 const BODIES = [
- {name:'Sun',d:1391400,temp:'about 5,500 °C (surface)',day:'about 25 Earth days (equator)',year:'—',tilt:7,colors:['#ff9a1f','#ffd23f','#fff0a0']},
- {name:'Mercury',d:4879,temp:'-180 to 430 °C',day:'176 Earth days',year:'88 days',tilt:0,rot:59,a:.387,e:.206,i:7,node:48.3,peri:77.5,L:252.3,P:.241,colors:['#6f6a66','#9b948d','#c4beb6'],craters:250},
- {name:'Venus',d:12104,temp:'about 465 °C, day and night',day:'117 Earth days',year:'225 days',tilt:177,rot:243,a:.723,e:.007,i:3.4,node:76.7,peri:131.5,L:182,P:.615,colors:['#b98a45','#e3bd77','#f3dcaa'],bands:3},
- {name:'Earth',d:12756,temp:'-89 to 57 °C',day:'24 hours',year:'365¼ days',tilt:23.4,rot:1,a:1,e:.017,i:0,node:0,peri:102.9,L:100.5,P:1,colors:['#1d4f91','#2f6db5','#4f8a4b']},
- {name:'Mars',d:6792,temp:'-153 to 20 °C',day:'24 h 40 min',year:'687 days',tilt:25.2,rot:1.03,a:1.524,e:.093,i:1.85,node:49.6,peri:336,L:355.4,P:1.881,colors:['#7a3520','#b5532f','#d98a5b'],craters:60,caps:true},
- {name:'Jupiter',d:142984,temp:'about -110 °C (cloud tops)',day:'about 10 hours',year:'11.9 Earth years',tilt:3,rot:.41,a:5.2,e:.048,i:1.3,node:100.5,peri:14.7,L:34.4,P:11.86,colors:['#8c5a3c','#d9b08c','#f1e4d0'],bands:9,spot:true},
- {name:'Saturn',d:120536,temp:'about -140 °C (cloud tops)',day:'about 10.7 hours',year:'29.4 Earth years',tilt:26.7,rot:.44,a:9.54,e:.054,i:2.5,node:113.7,peri:92.6,L:50,P:29.45,colors:['#b49a68','#dcc48f','#f0e2bb'],bands:7},
- {name:'Uranus',d:51118,temp:'about -195 °C (cloud tops)',day:'about 17 hours',year:'84 Earth years',tilt:97.8,rot:.72,a:19.19,e:.047,i:.77,node:74,peri:171,L:313.2,P:84,colors:['#8fcdd4','#a6dde2','#bfeaec'],bands:2},
- {name:'Neptune',d:49528,temp:'about -200 °C (cloud tops)',day:'about 16 hours',year:'165 Earth years',tilt:28.3,rot:.67,a:30.07,e:.009,i:1.77,node:131.8,peri:45,L:304.9,P:164.8,colors:['#2b4fae','#3f6fd1','#6c9ae6'],bands:3},
+ {name:'Sun',d:1391400,temp:[3500,5500],day:'about 25 Earth days (equator)',year:'—',tilt:7,colors:['#ff9a1f','#ffd23f','#fff0a0']},
+ {name:'Mercury',d:4879,temp:[-180,430],day:'176 Earth days',year:'88 days',tilt:0,rot:59,a:.387,e:.206,i:7,node:48.3,peri:77.5,L:252.3,P:.241,colors:['#6f6a66','#9b948d','#c4beb6'],craters:250},
+ {name:'Venus',d:12104,temp:[438,482],day:'117 Earth days',year:'225 days',tilt:177,rot:243,a:.723,e:.007,i:3.4,node:76.7,peri:131.5,L:182,P:.615,colors:['#b98a45','#e3bd77','#f3dcaa'],bands:3},
+ {name:'Earth',d:12756,temp:[-89,57],day:'24 hours',year:'365¼ days',tilt:23.4,rot:1,a:1,e:.017,i:0,node:0,peri:102.9,L:100.5,P:1,colors:['#1d4f91','#2f6db5','#4f8a4b']},
+ {name:'Mars',d:6792,temp:[-153,20],day:'24 h 40 min',year:'687 days',tilt:25.2,rot:1.03,a:1.524,e:.093,i:1.85,node:49.6,peri:336,L:355.4,P:1.881,colors:['#7a3520','#b5532f','#d98a5b'],craters:60,caps:true},
+ {name:'Jupiter',d:142984,temp:[-145,-108],day:'about 10 hours',year:'11.9 Earth years',tilt:3,rot:.41,a:5.2,e:.048,i:1.3,node:100.5,peri:14.7,L:34.4,P:11.86,colors:['#8c5a3c','#d9b08c','#f1e4d0'],bands:9,spot:true},
+ {name:'Saturn',d:120536,temp:[-178,-139],day:'about 10.7 hours',year:'29.4 Earth years',tilt:26.7,rot:.44,a:9.54,e:.054,i:2.5,node:113.7,peri:92.6,L:50,P:29.45,colors:['#b49a68','#dcc48f','#f0e2bb'],bands:7},
+ {name:'Uranus',d:51118,temp:[-224,-197],day:'about 17 hours',year:'84 Earth years',tilt:97.8,rot:.72,a:19.19,e:.047,i:.77,node:74,peri:171,L:313.2,P:84,colors:['#8fcdd4','#a6dde2','#bfeaec'],bands:2},
+ {name:'Neptune',d:49528,temp:[-218,-201],day:'about 16 hours',year:'165 Earth years',tilt:28.3,rot:.67,a:30.07,e:.009,i:1.77,node:131.8,peri:45,L:304.9,P:164.8,colors:['#2b4fae','#3f6fd1','#6c9ae6'],bands:3},
+ {name:'Pluto',d:2377,temp:[-240,-218],day:'6.4 Earth days',year:'248 Earth years',tilt:122.5,rot:6.4,a:39.48,e:.249,i:17.1,node:110.3,peri:224.1,L:238.9,P:248,colors:['#8a6a55','#c9ad8f','#eee0cc'],craters:60},
+ {name:'Halley',d:11,temp:[-220,70],day:'about 2 Earth days',year:'about 76 Earth years',tilt:0,rot:2.2,a:17.8,e:.967,i:162.3,node:58.4,peri:169.7,L:236.1,P:75.3,colors:['#3a3a3a','#666666','#999999'],craters:80},
 ];
-const MOON = {name:'Moon',d:3475,temp:'-173 to 127 °C',day:'29.5 Earth days',year:'27.3 days around Earth',tilt:6.7,colors:['#6d6d6d','#999999','#c8c8c8'],craters:220};
+const MOON = {name:'Moon',d:3475,temp:[-173,127],day:'29.5 Earth days',year:'27.3 days around Earth',tilt:6.7,colors:['#6d6d6d','#999999','#c8c8c8'],craters:220};
 const rad = THREE.MathUtils.degToRad;
 
 const scene = new THREE.Scene();
@@ -120,9 +129,10 @@ const size = b => 0.2 * Math.sqrt(b.d / 4879);
 
 // Point on a real ellipse (Kepler), with distances squeezed by a square root
 function place(b, M, target) {
-  let E = M;
-  for (let k = 0; k < 5; k++) E -= (E - b.e * Math.sin(E) - M) / (1 - b.e * Math.cos(E));
-  const s = 6 * Math.sqrt(b.a) / b.a;
+  let E = b.e > 0.8 ? Math.PI : M;
+  M = THREE.MathUtils.euclideanModulo(M, Math.PI * 2);
+  for (let k = 0; k < 12; k++) E -= (E - b.e * Math.sin(E) - M) / (1 - b.e * Math.cos(E));
+  const s = 6 / Math.sqrt(b.a * (1 - b.e * Math.cos(E)));
   const x = b.a * (Math.cos(E) - b.e) * s, y = b.a * Math.sqrt(1 - b.e ** 2) * Math.sin(E) * s;
   const w = rad(b.peri - b.node);
   target.set(x * Math.cos(w) - y * Math.sin(w), x * Math.sin(w) + y * Math.cos(w), 0)
@@ -131,21 +141,45 @@ function place(b, M, target) {
 }
 
 for (const b of BODIES) {
-  makeBody(b, b.name === 'Sun' ? 2 : size(b));
+  makeBody(b, b.name === 'Sun' ? 2 : Math.max(size(b), 0.15));
   if (!b.a) continue;
-  const points = Array.from({ length: 256 }, (_, k) => place(b, k / 256 * Math.PI * 2, new THREE.Vector3()));
+  const points = Array.from({ length: 512 }, (_, k) => {
+    const E = k / 512 * Math.PI * 2;
+    return place(b, E - b.e * Math.sin(E), new THREE.Vector3());
+  });
   scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points),
     new THREE.LineBasicMaterial({ color: 0x55555f })));
 }
 makeBody(MOON, 0.13);
+const halley = BODIES.find(b => b.name === 'Halley');
+const tailShape = new THREE.ConeGeometry(0.35, 1, 24, 1, true).rotateX(Math.PI).translate(0, 0.5, 0);
+const tail = new THREE.Mesh(tailShape, new THREE.MeshBasicMaterial({ color: 0x9fd8ff,
+  transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+scene.add(tail);
 const earth = BODIES[3], saturn = BODIES[6];
 new THREE.TextureLoader().load('https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-blue-marble.jpg', t => {
   t.colorSpace = THREE.SRGBColorSpace; earth.mesh.material.map = t;
 });
-for (const [from, to, opacity] of [[1.25, 1.55, .35], [1.55, 1.95, .85], [2.03, 2.27, .6]]) {
-  const ring = new THREE.Mesh(new THREE.RingGeometry(saturn.radius * from, saturn.radius * to, 96),
-    new THREE.MeshBasicMaterial({ color: 0xcdbb94, side: THREE.DoubleSide, transparent: true, opacity }));
-  ring.rotation.x = Math.PI / 2;
+{
+  const inner = saturn.radius * 1.2, outer = saturn.radius * 2.3;
+  const c = document.createElement('canvas'); c.width = c.height = 1024;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 300; i++) {
+    const f = i / 300, r = 512 * mix(inner / outer, 1, f);
+    let a = f < .25 ? .25 : f < .65 ? .9 : .6;        // C, B and A rings
+    if (f > .65 && f < .71) a = .04;                   // Cassini division
+    a *= .6 + .4 * noise(i * .35, 0, 0);
+    const light = Math.round(55 + 25 * noise(i * .12, 5, 0));
+    g.strokeStyle = `hsla(38, 35%, ${light}%, ${a})`;
+    g.lineWidth = 512 * (1 - inner / outer) / 300 + .6;
+    g.beginPath(); g.arc(512, 512, r, 0, Math.PI * 2); g.stroke();
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 160),
+    new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2;
   saturn.tilted.add(ring);
 }
 scene.add(new THREE.PointLight(0xffffff, 3, 0, 0), new THREE.AmbientLight(0xffffff, 0.15));
@@ -201,12 +235,19 @@ const marker = sprite(g => {
 let selected = null;
 const nav = document.getElementById('nav'), info = document.getElementById('info');
 const all = [...BODIES, MOON];
+let unit = 'C';
+const degrees = c => Math.round(unit === 'C' ? c : c * 9 / 5 + 32).toLocaleString('en');
+document.getElementById('info').addEventListener('click', e => {
+  if (!e.target.closest('.unit')) return;
+  unit = unit === 'C' ? 'F' : 'C';
+  select(selected);
+});
 function select(b) {
   selected = b;
   [...nav.children].forEach(n => n.setAttribute('aria-pressed', n.textContent === (b ? b.name : 'All')));
-  info.innerHTML = b ? `<h1>${b.name}</h1><dl><dt>Temperature</dt><dd>${b.temp}</dd>
-    <dt>One day</dt><dd>${b.day}</dd><dt>One year</dt><dd>${b.year}</dd>
-    <dt>Width</dt><dd>${b.d.toLocaleString('en')} km (${(b.d / 12756).toFixed(2)} × Earth)</dd></dl>`
+  info.innerHTML = b ? `<h1>${b.name}</h1><dl><div><dt>Temperature</dt><dd>${degrees(b.temp[0])} to ${degrees(b.temp[1])} °${unit}<button class="unit" aria-label="Switch temperature unit">°${unit === 'C' ? 'F' : 'C'}</button></dd></div>
+    <div><dt>One day</dt><dd>${b.day}</dd></div><div><dt>One year</dt><dd>${b.year}</dd></div>
+    <div><dt>Width</dt><dd>${b.d.toLocaleString('en')} km ${b.d > 100 ? `(${(b.d / 12756).toFixed(2)} × Earth)` : ''}</dd></div></dl>`
     : '<h1>Solar system</h1><p>Pick a planet to learn about it.</p>';
 }
 for (const b of [null, ...all]) {
@@ -234,6 +275,10 @@ function update(delta) {
     if (b.a) place(b, rad(b.L - b.peri + 360 * years / b.P), b.holder.position);
     b.mesh.rotation.y += delta * Math.min(speed, 10) * 0.05 / Math.sqrt(b.rot || 25);
   }
+  // the tail always points away from the Sun and grows when close to it
+  tail.position.copy(halley.holder.position);
+  tail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), halley.holder.position.clone().normalize());
+  tail.scale.y = THREE.MathUtils.clamp(40 / halley.holder.position.length(), 1, 7);
   const m = days / 27.3 * Math.PI * 2;
   MOON.holder.position.copy(earth.holder.position).add(new THREE.Vector3(Math.cos(m), 0.09 * Math.sin(m), -Math.sin(m)).multiplyScalar(1));
   MOON.mesh.rotation.y = m;

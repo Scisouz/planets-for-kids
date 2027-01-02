@@ -1,17 +1,24 @@
-# Our Tiny Solar System
+# Planets for Kids
 
-A small Three.js project to show my kids and to learn 3D on the web.
+A small Three.js solar system to show my kids and to learn 3D on the web.
 
-https://scisouz.github.io/planets-for-kids/
+**Try it:** https://scisouz.github.io/planets-for-kids/
 
-- Drag to spin, pinch or scroll to zoom, tap a planet to learn about it.
-- Sizes and distances are not to scale.
+## Features
+- The Sun, eight planets, the Moon, Pluto and Halley’s Comet.
+- An animated Sun, detailed rings on Saturn and a comet tail that points away from the Sun.
+- Pick a body to highlight it and see its temperature range, day, year and width.
+- Switch temperatures between °C and °F.
+- Change the time speed with the slider.
+
+## Controls
+Drag to spin, scroll or pinch to zoom, and tap a planet or its button.
+
+## How accurate is it?
+- Orbit shapes, tilts and starting positions are approximately real.
+- Sizes and distances are squeezed to fit, spin speed is not to scale, and the Moon’s orbit is simplified.
+- Gas planets have no solid surface, so their temperatures are approximate upper-atmosphere values. Halley’s range is a rough estimate.
+- Earth uses a NASA Blue Marble image (loaded from the three-globe package). Other surfaces are illustrations.
 
 ## Run it
-Open `index.html` in a browser (internet needed to load Three.js).
-
-## Ideas to try with the kids
-- Change a planet's color or speed
-- Give Mars its two little moons
-- Make the Sun pulse
-- Invent your own planet
+Open `index.html` in a browser (internet needed).
