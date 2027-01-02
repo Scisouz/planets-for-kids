@@ -26,7 +26,7 @@ button[aria-pressed=true]{background:#f0c35a}
   <button data-w="moon">Moon</button><button data-w="mars">Mars</button><button data-w="jupiter">Jupiter</button>
   <button id="new">New land</button><label><input type="checkbox" id="bob" checked> Head bob</label>
 </div>
-<div style="position:fixed;right:8px;bottom:2px;font-size:11px;opacity:.6">v2.3</div>
+<div style="position:fixed;right:8px;bottom:2px;font-size:11px;opacity:.6">v2.4</div>
 <div id="msg" aria-live="polite"></div>
 <div class="bar" id="pad"><button data-k="Space">Jump</button><button data-k="ShiftLeft" hidden>Down</button><button data-k="KeyA" aria-label="Turn left">↶</button><button data-k="KeyS">Back</button><button data-k="KeyW">Walk</button><button data-k="KeyD" aria-label="Turn right">↷</button></div>
 <script type="module">
@@ -35,7 +35,7 @@ import * as THREE from 'three';
 const WORLDS = {
   moon:    { g: 1.62, sky: 0x000000, ground: 0x8d8d8d, hills: 5,  craters: 90, hint: 'Find the flag! Gravity is 6 times weaker.' },
   mars:    { g: 3.72, sky: 0xc9906a, ground: 0xa4502d, hills: 11, craters: 25, hint: 'Find the rover!' },
-  jupiter: { fly: true, sky: 0xb98a62, hint: 'No ground here. Fly through the clouds!' },
+  jupiter: { fly: true, sky: 0xb98a62, hint: 'No ground to land on! Fly over and find the Great Red Spot.' },
 };
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -134,36 +134,46 @@ function picture(w, h, draw) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+const R = 600;  // radius of the cloud-covered ball below you
 function buildClouds() {
-  scene.fog = new THREE.Fog(world.sky, 80, 220);
-  // far away: Jupiter's stripes and the Great Red Spot, painted inside a huge ball
-  const stripes = picture(1024, 512, g => {
-    const colors = ['#8c5a3c', '#d9b08c', '#f1e4d0', '#b9805a', '#e8d2b4'];
-    for (let y = 0, i = 0; y < 512; i++) {
-      const h = 10 + hash(i, 1) * 34;
-      g.fillStyle = colors[i % 5]; g.fillRect(0, y, 1024, h + 1); y += h;
+  scene.fog = null;
+  scene.background = new THREE.Color(0x05040a);
+  const map = picture(1536, 768, g => {
+    const img = g.createImageData(1536, 768);
+    const colors = [[140,90,60],[217,176,140],[241,228,208],[185,128,90],[232,210,180],[160,110,85]];
+    for (let py = 0; py < 768; py++) for (let px = 0; px < 1536; px++) {
+      const a = px / 1536 * Math.PI * 2, lat = py / 768;
+      const x = Math.cos(a) * 14, z = Math.sin(a) * 14;
+      const swirl = noise(x + lat * 9, z + lat * 40) - .5;
+      const fine = noise(x * 5 + swirl * 6, lat * 180 + z * 5) - .5;
+      const band = Math.max(0, lat * 22 + swirl * 2.2 + fine * .7);
+      const i = Math.floor(band), f = band - i;
+      let c = colors[i % 6].map((v, k) => mix(v, colors[(i + 1) % 6][k], f * f * (3 - 2 * f)) + fine * 30);
+      const dx = (px - 330) / 120, dy = (py - 450) / 55, d = Math.hypot(dx, dy);
+      if (d < 1) {  // the Great Red Spot, a giant swirling storm
+        const spin = Math.sin(d * 16 + Math.atan2(dy, dx) * 2 + fine * 4) * 22;
+        const red = [172 + spin, 74 + spin, 52 + spin / 2];
+        c = c.map((v, k) => mix(red[k], v, d ** 4));
+      }
+      img.data.set([c[0], c[1], c[2], 255], (py * 1536 + px) * 4);
     }
-    g.fillStyle = '#a4472f'; g.beginPath(); g.ellipse(256, 290, 80, 36, 0, 0, 7); g.fill();
+    g.putImageData(img, 0, 0);
   });
-  horizon = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 32),
-    new THREE.MeshBasicMaterial({ map: stripes, side: THREE.BackSide, fog: false }));
-  scene.add(horizon);
-  const puff = picture(128, 128, g => {
-    for (let i = 0; i < 18; i++) {
-      const x = 34 + hash(i, 2) * 60, y = 48 + hash(i, 3) * 32, fade = g.createRadialGradient(x, y, 0, x, y, 32);
-      fade.addColorStop(0, 'rgba(255,255,255,0.65)'); fade.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = fade; g.fillRect(0, 0, 128, 128);
-    }
-  });
-  const materials = [0xfff3e0, 0xe5b98c, 0xa86f4c].map(color => new THREE.SpriteMaterial({ map: puff, color, depthWrite: false }));
-  clouds = Array.from({ length: 420 }, (_, i) => {
-    const cloud = new THREE.Sprite(materials[i % 3]);
-    cloud.position.set((hash(i, 4) - .5) * 400, -35 + hash(i, 5) * 80, (hash(i, 6) - .5) * 400);
-    const size = 12 + hash(i, 7) * 30;
-    cloud.scale.set(size, size * .55, 1);
-    scene.add(cloud);
-    return cloud;
-  });
+  map.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  horizon = new THREE.Mesh(new THREE.SphereGeometry(R, 160, 120), new THREE.MeshStandardMaterial({ map, roughness: 1 }));
+  horizon.rotation.z = Math.PI / 2;  // start above the equator, flying along the stripes
+  horizon.position.y = -R;
+  const haze = new THREE.Mesh(new THREE.SphereGeometry(R + 14, 96, 64), new THREE.MeshBasicMaterial({
+    color: 0xe8c9a0, transparent: true, opacity: .14, side: THREE.BackSide, depthWrite: false }));
+  haze.position.y = -R;
+  const stars = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 1200 }, () => new THREE.Vector3().randomDirection().multiplyScalar(1500)));
+  scene.add(horizon, haze, new THREE.Points(stars, new THREE.PointsMaterial({ size: 1.5, sizeAttenuation: false })));
+  for (const [color, size, x, y] of [[0xe8d466, 16, -260, 170], [0xe9eef2, 10, 220, 260]]) {  // moons Io and Europa
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(size, 24, 24), new THREE.MeshStandardMaterial({ color }));
+    moon.position.set(x, y, -800); scene.add(moon);
+  }
+  camera.position.set(0, 70, 0);
+  camera.rotation.x = -0.3;
 }
 
 const keys = new Set();
@@ -200,16 +210,13 @@ renderer.setAnimationLoop(() => {
   const forward = new THREE.Vector3(-Math.sin(camera.rotation.y), 0, -Math.cos(camera.rotation.y));
   const bobbing = document.getElementById('bob').checked;
   if (world.fly) {
-    camera.position.addScaledVector(forward, dt * (walk ? 80 : back ? 6 : 28));
+    // you stay put and the giant planet turns underneath you
+    const speed = walk ? 110 : back ? 8 : 40;
+    const axis = new THREE.Vector3(-forward.z, 0, forward.x);
+    horizon.rotateOnWorldAxis(axis, speed * dt / R);
     const climb = (keys.has('Space') ? 1 : 0) - (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0);
-    camera.position.y = THREE.MathUtils.clamp(camera.position.y + climb * dt * 14, -24, 38);
-    camera.rotation.z = bobbing ? Math.sin(t * 1.3) * .015 + Math.sin(t * 3.7) * .006 : 0;  // turbulence
-    horizon.position.copy(camera.position);
-    const flash = Math.sin(t * .9) > .97 && Math.sin(t * 40) > 0;  // lightning
-    horizon.material.color.setScalar(flash ? 2 : 1);
-    // clouds left behind reappear ahead, so the sky never runs out
-    for (const c of clouds) for (const axis of ['x', 'z'])
-      c.position[axis] = camera.position[axis] + THREE.MathUtils.euclideanModulo(c.position[axis] - camera.position[axis] + 200, 400) - 200;
+    camera.position.y = THREE.MathUtils.clamp(camera.position.y + climb * dt * 40, 30, 220);
+    camera.rotation.z = bobbing ? Math.sin(t * 1.3) * .006 : 0;
   } else {
     const move = (walk ? 1 : 0) - (back ? 1 : 0);
     camera.position.addScaledVector(forward, move * dt * 7);

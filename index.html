@@ -49,13 +49,13 @@ dt{color:#b99b60}
 </script>
 </head>
 <body>
-<a id="explore" href="world.html#moon">Land on the Moon →</a>
+<a id="explore" href="world.html#moon" hidden></a>
 <aside>
   <nav id="nav"></nav>
   <div id="info" aria-live="polite"></div>
   <label>Time speed <input id="speed" type="range" min="0" max="200" value="10"></label>
   <small>Orbit shapes, tilts and today’s positions are approximately real. Sizes and distances are squeezed to fit, spin speed is not to scale, and most surfaces are illustrations.</small>
-  <small>Version 2.3 · 2 Jan 2027</small>
+  <small>Version 2.4 · 2 Jan 2027</small>
 </aside>
 <script type="module">
 import * as THREE from 'three';
@@ -79,14 +79,14 @@ const MOON = {name:'Moon',d:3475,temp:[-173,127],day:'29.5 Earth days',year:'27.
 const rad = THREE.MathUtils.degToRad;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1000);
-camera.position.set(0, 30, 55);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 2000);
+camera.position.set(0, 48, 72);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.prepend(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
-controls.maxDistance = 150;
+controls.maxDistance = 320;
 function resize() {
   const narrow = innerWidth <= 700;
   const w = innerWidth - (narrow ? 0 : 300), h = innerHeight * (narrow ? 0.58 : 1);
@@ -143,14 +143,15 @@ function makeBody(b, radius) {
   Object.assign(b, { mesh, holder, tilted, radius });
   mesh.userData = b; clickable.push(mesh);
 }
-const size = b => 0.2 * Math.sqrt(b.d / 4879);
+const size = b => 0.28 * Math.sqrt(b.d / 4879);
 
 // Point on a real ellipse (Kepler), with distances squeezed by a square root
 function place(b, M, target) {
   let E = b.e > 0.8 ? Math.PI : M;
   M = THREE.MathUtils.euclideanModulo(M, Math.PI * 2);
   for (let k = 0; k < 12; k++) E -= (E - b.e * Math.sin(E) - M) / (1 - b.e * Math.cos(E));
-  const s = 6 / Math.sqrt(b.a * (1 - b.e * Math.cos(E)));
+  const au = b.a * (1 - b.e * Math.cos(E));
+  const s = (7 + 15 * Math.sqrt(au)) / au;
   const x = b.a * (Math.cos(E) - b.e) * s, y = b.a * Math.sqrt(1 - b.e ** 2) * Math.sin(E) * s;
   const w = rad(b.peri - b.node);
   target.set(x * Math.cos(w) - y * Math.sin(w), x * Math.sin(w) + y * Math.cos(w), 0)
@@ -203,7 +204,7 @@ new THREE.TextureLoader().load('https://cdn.jsdelivr.net/npm/three-globe@2.31.0/
 scene.add(new THREE.PointLight(0xffffff, 3, 0, 0), new THREE.AmbientLight(0xffffff, 0.15));
 
 const stars = new THREE.BufferGeometry().setFromPoints(
-  Array.from({ length: 2000 }, () => new THREE.Vector3().randomDirection().multiplyScalar(300)));
+  Array.from({ length: 2000 }, () => new THREE.Vector3().randomDirection().multiplyScalar(700)));
 scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ size: 1, sizeAttenuation: false, color: 0x999999 })));
 
 // Boiling surface: moving noise, computed on the graphics card
@@ -262,10 +263,10 @@ document.getElementById('info').addEventListener('click', e => {
 });
 function select(b) {
   selected = b;
-  const world = b ? b.name : 'Moon', link = document.getElementById('explore');
+  const world = b ? b.name : '', link = document.getElementById('explore');
   link.hidden = !['Moon', 'Mars', 'Jupiter'].includes(world);
   link.href = 'world.html#' + world.toLowerCase();
-  link.textContent = { Moon: 'Land on the Moon →', Mars: 'Land on Mars →', Jupiter: 'Fly into Jupiter →' }[world] || '';
+  link.textContent = { Moon: 'Land on the Moon →', Mars: 'Land on Mars →', Jupiter: 'Fly over Jupiter →' }[world] || '';
   [...nav.children].forEach(n => n.setAttribute('aria-pressed', n.textContent === (b ? b.name : 'All')));
   info.innerHTML = b ? `<h1>${b.name}</h1><dl><div><dt>Temperature</dt><dd>${degrees(b.temp[0])} to ${degrees(b.temp[1])} °${unit}<button class="unit" aria-label="Switch temperature unit">°${unit === 'C' ? 'F' : 'C'}</button></dd></div>
     <div><dt>One day</dt><dd>${b.day}</dd></div><div><dt>One year</dt><dd>${b.year}</dd></div>
