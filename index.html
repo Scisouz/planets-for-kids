@@ -247,8 +247,8 @@ function select(b) {
   [...nav.children].forEach(n => n.setAttribute('aria-pressed', n.textContent === (b ? b.name : 'All')));
   info.innerHTML = b ? `<h1>${b.name}</h1><dl><div><dt>Temperature</dt><dd>${degrees(b.temp[0])} to ${degrees(b.temp[1])} °${unit}<button class="unit" aria-label="Switch temperature unit">°${unit === 'C' ? 'F' : 'C'}</button></dd></div>
     <div><dt>One day</dt><dd>${b.day}</dd></div><div><dt>One year</dt><dd>${b.year}</dd></div>
-    <div><dt>Width</dt><dd>${b.d.toLocaleString('en')} km ${b.d > 100 ? `(${(b.d / 12756).toFixed(2)} × Earth)` : ''}</dd></div></dl>`
-    : '<h1>Solar system</h1><p>Pick a planet to learn about it.</p>';
+    <div><dt>Width</dt><dd>${b.d.toLocaleString('en')} km ${b.d > 100 ? `(${(b.d / 12756).toFixed(2)} × Earth)` : ''}</dd></div></dl>${['Moon', 'Mars', 'Jupiter'].includes(b.name) ? `<p><a href="world.html#${b.name.toLowerCase()}" style="color:#ffd23f">Explore ${b.name} →</a></p>` : ''}`
+    : '<h1>Solar system</h1><p>Pick a planet to learn about it.</p><p><a href="world.html#moon" style="color:#ffd23f">Explore a world →</a></p>';
 }
 for (const b of [null, ...all]) {
   const button = document.createElement('button');

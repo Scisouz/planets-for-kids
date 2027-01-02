@@ -11,6 +11,11 @@ A small Three.js solar system to show my kids and to learn 3D on the web.
 - Switch temperatures between °C and °F.
 - Change the time speed with the slider.
 
+## Explore a world
+`world.html` lets you walk on the Moon and Mars as an astronaut, with their gravity, and fly through Jupiter’s clouds. The landscapes are procedurally generated, not real maps.
+
+Drag to look around. Move with WASD and jump with Space (on Jupiter, Space goes up and Shift goes down), or use the on-screen buttons. Open a world from its planet card.
+
 ## Controls
 Drag to spin, scroll or pinch to zoom, and tap a planet or its button.
 

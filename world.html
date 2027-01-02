@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Planet Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=Nunito:wght@600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;overflow:hidden;background:#000;color:#fff;font:600 14px Nunito,sans-serif;user-select:none;-webkit-user-select:none}
+canvas{display:block;touch-action:none}
+button{font:inherit;color:#fff;background:#0009;border:1px solid #fff4;border-radius:14px;padding:9px 14px;touch-action:none}
+button[aria-pressed=true]{background:#ffd23f;color:#111}
+.bar{position:fixed;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#top{top:calc(12px + env(safe-area-inset-top,0px))}
+#pad{bottom:calc(16px + env(safe-area-inset-bottom,0px));justify-content:space-between}
+#pad button{min-width:48px;height:64px;padding:9px 10px}
+#msg{position:fixed;top:30%;left:16px;right:16px;text-align:center;font:700 1.4rem "Baloo 2",sans-serif;text-shadow:0 2px 6px #000;pointer-events:none}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div class="bar" id="top">
+  <a href="index.html" style="color:#ffd23f;padding:9px 0">← Solar system</a>
+  <button data-w="moon">Moon</button><button data-w="mars">Mars</button><button data-w="jupiter">Jupiter</button>
+  <button id="new">New land</button><label><input type="checkbox" id="bob" checked> Head bob</label>
+</div>
+<div id="msg" aria-live="polite"></div>
+<div class="bar" id="pad"><button data-k="Space">Jump</button><button data-k="ShiftLeft" hidden>Down</button><button data-k="KeyA" aria-label="Move left">◀</button><button data-k="KeyS">Back</button><button data-k="KeyW">Walk</button><button data-k="KeyD" aria-label="Move right">▶</button></div>
+<script type="module">
+import * as THREE from 'three';
+
+const WORLDS = {
+  moon:    { g: 1.62, sky: 0x000000, ground: 0x8d8d8d, hills: 5,  craters: 90, hint: 'Find the flag! Gravity is 6 times weaker.' },
+  mars:    { g: 3.72, sky: 0xc9906a, ground: 0xa4502d, hills: 11, craters: 25, hint: 'Find the rover!' },
+  jupiter: { fly: true, sky: 0xb98a62, hint: 'No ground here. Fly through the clouds!' },
+};
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 2000);
+camera.rotation.order = 'YXZ';
+const resize = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); };
+addEventListener('resize', resize); resize();
+
+let seed = 1;
+const hash = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453; return n - Math.floor(n); };
+const mix = THREE.MathUtils.lerp;
+function noise(x, y) {
+  const X = Math.floor(x), Y = Math.floor(y), u = (x - X) ** 2 * (3 - 2 * (x - X)), v = (y - Y) ** 2 * (3 - 2 * (y - Y));
+  return mix(mix(hash(X, Y), hash(X + 1, Y), u), mix(hash(X, Y + 1), hash(X + 1, Y + 1), u), v);
+}
+let scene, world, craters, goal, found, clouds, height, speedY, feet, stride, messageTime;
+const say = text => { document.getElementById('msg').textContent = text; messageTime = 4; };
+const solid = (geometry, color) => new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true }));
+
+function load(name) {
+  scene?.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+  world = WORLDS[name];
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(world.sky);
+  const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+  sun.position.set(1, 0.6, 0.4);
+  scene.add(sun, new THREE.AmbientLight(0xffffff, 0.35));
+  camera.position.set(0, 1.7, 0); camera.rotation.set(0, 0, 0);
+  speedY = 0; stride = 0; found = false;
+  document.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-pressed', b.dataset.w === name));
+  document.querySelector('[data-k=Space]').textContent = world.fly ? 'Up' : 'Jump';
+  document.querySelector('[data-k=KeyS]').textContent = world.fly ? 'Slow' : 'Back';
+  document.querySelector('[data-k=ShiftLeft]').hidden = !world.fly;
+  document.querySelector('[data-k=KeyW]').textContent = world.fly ? 'Faster' : 'Walk';
+  say(world.hint);
+  world.fly ? buildClouds() : buildGround(name);
+}
+
+function buildGround(name) {
+  scene.fog = name === 'mars' ? new THREE.Fog(world.sky, 30, 220) : null;
+  craters = Array.from({ length: world.craters }, (_, i) => ({
+    x: (hash(i, 1) - .5) * 380, z: (hash(i, 2) - .5) * 380, r: 3 + hash(i, 3) ** 3 * 22 }));
+  height = (x, z) => {
+    let h = (noise(x / 45, z / 45) - .5) * world.hills + (noise(x / 9, z / 9) - .5) * 1.2;
+    for (const c of craters) {
+      const d = Math.hypot(x - c.x, z - c.z) / c.r;
+      if (d < 1.5) h += c.r * .16 * (d < 1 ? d * d * 1.6 - 1 : .6 * (1.5 - d) * 2);  // bowl and rim
+    }
+    return h;
+  };
+  const geometry = new THREE.PlaneGeometry(400, 400, 260, 260).rotateX(-Math.PI / 2);
+  const p = geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)));
+  geometry.computeVertexNormals();
+  scene.add(solid(geometry, world.ground));
+
+  // One rock shape drawn 900 times (instancing keeps phones happy)
+  const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({ color: world.ground, flatShading: true }), 900);
+  const o = new THREE.Object3D();
+  for (let i = 0; i < 900; i++) {
+    const x = (hash(i, 4) - .5) * 390, z = (hash(i, 5) - .5) * 390;
+    o.position.set(x, height(x, z), z);
+    o.rotation.set(hash(i, 6) * 6, hash(i, 7) * 6, 0);
+    o.scale.setScalar(.08 + hash(i, 8) ** 5 * 1.1);
+    o.updateMatrix(); rocks.setMatrixAt(i, o.matrix);
+  }
+  scene.add(rocks);
+
+  goal = new THREE.Group();
+  const add = (geo, color, x, y, z) => { const m = solid(geo, color); m.position.set(x, y, z); goal.add(m); };
+  if (name === 'moon') {
+    add(new THREE.CylinderGeometry(.04, .04, 3), 0xdddddd, 0, 1.5, 0);
+    add(new THREE.BoxGeometry(1.5, .9, .03), 0xff5040, .77, 2.5, 0);
+    const earth = new THREE.Mesh(new THREE.SphereGeometry(18, 32, 32), new THREE.MeshStandardMaterial({ color: 0x3d8be0 }));
+    earth.position.set(-150, 220, -500); scene.add(earth);
+    const stars = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 1500 }, () => new THREE.Vector3().randomDirection().multiplyScalar(900)));
+    scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ size: 1.5, sizeAttenuation: false })));
+  } else {
+    add(new THREE.BoxGeometry(2, .6, 1.4), 0xe8e4da, 0, 1, 0);
+    add(new THREE.CylinderGeometry(.08, .08, 1.4), 0x999999, .7, 1.9, 0);
+    add(new THREE.BoxGeometry(.5, .3, .3), 0x222222, .7, 2.6, 0);
+    for (const x of [-.9, 0, .9]) for (const z of [-.8, .8])
+      add(new THREE.CylinderGeometry(.35, .35, .25, 12).rotateX(Math.PI / 2), 0x333333, x, .35, z);
+  }
+  const angle = hash(9, 9) * Math.PI - Math.PI;  // somewhere ahead
+  const gx = Math.cos(angle) * 60, gz = Math.sin(angle) * 60;
+  goal.position.set(gx, height(gx, gz), gz); scene.add(goal);
+  feet = height(0, 0);
+}
+
+function buildClouds() {
+  scene.fog = null;
+  clouds = [-30, -12, 45].map((y, i) => {
+    const material = new THREE.ShaderMaterial({
+      transparent: true, side: THREE.DoubleSide, depthWrite: false,
+      uniforms: { time: { value: 0 }, flash: { value: 0 }, layer: { value: i + seed } },
+      vertexShader: `varying vec2 p; varying float far; void main() {
+        vec4 w = modelMatrix * vec4(position, 1.0); p = w.xz * 0.02; far = length(w.xz - cameraPosition.xz);
+        gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `uniform float time, flash, layer; varying vec2 p; varying float far;
+        float h(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+        float n(vec2 q) { vec2 i = floor(q), f = fract(q); f = f*f*(3.0-2.0*f);
+          return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+1.0), f.x), f.y); }
+        void main() {
+          vec2 q = p + layer * 7.3;
+          float swirl = n(q + time*0.03) * 0.65 + n(q*3.1 - time*0.06) * 0.35;
+          float band = sin(q.y * 2.0 + swirl * 5.0) * 0.5 + 0.5;
+          vec3 c = mix(vec3(0.55,0.3,0.18), vec3(0.95,0.87,0.74), band) + flash * smoothstep(0.6, 0.8, swirl);
+          float fade = 1.0 - smoothstep(250.0, 700.0, far);
+          gl_FragColor = vec4(c, smoothstep(0.25, 0.65, swirl) * fade); }`,
+    });
+    const layer = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2), material);
+    layer.position.y = y; scene.add(layer);
+    return layer;
+  });
+}
+
+const keys = new Set();
+addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') e.preventDefault(); });
+addEventListener('blur', () => keys.clear());
+for (const b of document.querySelectorAll('[data-k]')) {
+  b.onpointerdown = () => keys.add(b.dataset.k);
+  b.onpointerup = b.onpointercancel = b.onpointerleave = () => keys.delete(b.dataset.k);
+  b.oncontextmenu = e => e.preventDefault();
+}
+let drag = null;
+const canvas = renderer.domElement;
+canvas.onpointerdown = e => { drag = e; canvas.setPointerCapture(e.pointerId); };
+canvas.onpointerup = canvas.onpointercancel = () => drag = null;
+canvas.onpointermove = e => {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  camera.rotation.y += (e.clientX - drag.clientX) * .005;
+  camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x + (e.clientY - drag.clientY) * .005, -1.3, 1.3);
+  drag = e;
+};
+let current = location.hash.slice(1) in WORLDS ? location.hash.slice(1) : 'moon';
+const go = name => { current = name; history.replaceState(null, '', '#' + name); load(name); };
+document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => go(b.dataset.w));
+document.getElementById('new').onclick = () => { seed++; load(current); };
+load(current);
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
+  const walk = keys.has('KeyW') || keys.has('ArrowUp'), back = keys.has('KeyS') || keys.has('ArrowDown');
+  const forward = new THREE.Vector3(-Math.sin(camera.rotation.y), 0, -Math.cos(camera.rotation.y));
+  const right = new THREE.Vector3(-forward.z, 0, forward.x);
+  const side = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+  const bobbing = document.getElementById('bob').checked;
+  if (world.fly) {
+    camera.position.addScaledVector(forward, dt * (walk ? 40 : back ? 4 : 12));
+    camera.position.addScaledVector(right, side * dt * 14);
+    const climb = (keys.has('Space') ? 1 : 0) - (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0);
+    camera.position.y = THREE.MathUtils.clamp(camera.position.y + climb * dt * 14, -24, 38);
+    camera.rotation.z = bobbing ? Math.sin(t * 1.3) * .015 + Math.sin(t * 3.7) * .006 : 0;  // turbulence
+    const flash = Math.sin(t * .9) > .97 && Math.sin(t * 40) > 0 ? .8 : 0;
+    for (const c of clouds) {
+      c.position.x = camera.position.x; c.position.z = camera.position.z;
+      c.material.uniforms.time.value = t; c.material.uniforms.flash.value = flash;
+    }
+  } else {
+    const move = (walk ? 1 : 0) - (back ? 1 : 0);
+    const step = forward.clone().multiplyScalar(move).addScaledVector(right, side).clampLength(0, 1);
+    camera.position.addScaledVector(step, dt * 7);
+    camera.position.x = THREE.MathUtils.clamp(camera.position.x, -190, 190);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, -190, 190);
+    const ground = height(camera.position.x, camera.position.z);
+    let grounded = feet <= ground + .05 && speedY <= 0;
+    if (grounded && keys.has('Space')) { speedY = 3.2; grounded = false; }
+    if (grounded) { feet = ground; speedY = 0; }
+    else { speedY -= world.g * dt; feet = Math.max(feet + speedY * dt, ground); }
+    // weaker gravity means slower, longer steps
+    if ((move || side) && grounded) stride += dt * 14 * Math.sqrt(world.g / 9.81);
+    camera.position.y = feet + 1.7 + (bobbing && grounded && (move || side) ? Math.sin(stride) * .09 : 0);
+    if (!found && camera.position.distanceTo(goal.position) < 6) { found = true; say('You found it! 🎉'); }
+  }
+  if ((messageTime -= dt) < 0) document.getElementById('msg').textContent = '';
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
